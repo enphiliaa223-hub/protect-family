@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="500" viewBox="0 0 1000 500" role="img" aria-label="Protect Family preview">
+  <defs>
+    <linearGradient id="pbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1120"/>
+      <stop offset="1" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="pbar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#10b981"/>
+      <stop offset="1" stop-color="#0ea5e9"/>
+    </linearGradient>
+  </defs>
+  <rect width="1000" height="500" rx="22" fill="url(#pbg)"/>
+  <rect x="1" y="1" width="998" height="498" rx="22" fill="none" stroke="#ffffff" stroke-opacity="0.12"/>
+  <rect x="1" y="1" width="998" height="58" rx="22" fill="#0f172a"/>
+  <rect x="1" y="40" width="998" height="19" fill="#0f172a"/>
+  <circle cx="38" cy="30" r="7" fill="#ff5f57"/><circle cx="62" cy="30" r="7" fill="#febc2e"/><circle cx="86" cy="30" r="7" fill="#28c840"/>
+  <rect x="128" y="19" width="330" height="22" rx="11" fill="#ffffff" fill-opacity="0.08"/>
+  <text x="144" y="35" font-size="13" fill="#cbd5e1" font-family="Consolas, monospace">Protect Family — preview</text>
+  <rect x="1" y="59" width="998" height="4" fill="url(#pbar)"/>
+  <text x="72" y="112" font-size="26" font-weight="700" fill="#ffffff" font-family="Segoe UI, Inter, Arial, sans-serif">Protect Family</text>
+  <text x="72" y="142" font-size="15" fill="#94a3b8" font-family="Segoe UI, Inter, Arial, sans-serif">Privacy-first family device control platform: Go API, React dashboard, and Rust workspace.</text>
+  <text x="72" y="188" font-size="16" fill="#7dd3fc" font-family="Consolas, Cascadia Mono, monospace">$ go test ./...</text>
+<text x="72" y="215" font-size="16" fill="#e2e8f0" font-family="Consolas, Cascadia Mono, monospace">ok  familycontrol/internal/authn</text>
+<text x="72" y="242" font-size="16" fill="#e2e8f0" font-family="Consolas, Cascadia Mono, monospace">ok  familycontrol/internal/family</text>
+<text x="72" y="269" font-size="16" fill="#e2e8f0" font-family="Consolas, Cascadia Mono, monospace">ok  familycontrol/internal/httpapi</text>
+<text x="72" y="296" font-size="16" fill="#7dd3fc" font-family="Consolas, Cascadia Mono, monospace">&gt; Rust workspace: fcp-core · fcp-api · fcp-app</text>
+<text x="72" y="323" font-size="16" fill="#7dd3fc" font-family="Consolas, Cascadia Mono, monospace">&gt; Dashboard React/Vite · i18n ID/EN</text>
+
+  <text x="928" y="470" font-size="13" fill="#64748b" text-anchor="end" font-family="Segoe UI, Inter, Arial, sans-serif">Muhammad Reinaldi · 2026</text>
+</svg>
