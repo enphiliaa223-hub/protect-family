@@ -1,0 +1,490 @@
+// Application window + navigation. Rust (src/lib.rs) owns the data model and
+// drives state transitions through these properties and callbacks.
+
+import { Theme, Icons } from "theme.slint";
+import {
+    DeviceItem, AuditItem, NotificationItem, MemberItem, ConfirmationItem, ModeBadge, CircleButton, PrimaryButton,
+} from "components.slint";
+import {
+    SplashScreen, OnboardingScreen, AuthScreen, HomeScreen, DevicesScreen,
+    DeviceDetailScreen, SecurityScreen, NotificationsScreen, ActivityLogScreen,
+    AiScreen, SettingsScreen, ProfileScreen,
+} from "screens.slint";
+
+component NavItem inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    in property <bool> active: false;
+    callback selected();
+    background: transparent;
+    VerticalLayout {
+        alignment: center;
+        spacing: 1px;
+        Rectangle {
+            width: 44px;
+            height: 40px;
+            border-radius: 20px;
+            background: root.active ? Theme.primary-soft : transparent;
+            Text {
+                text: root.glyph;
+                color: root.active ? Theme.primary : Theme.muted;
+                font-size: 21px;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        Text {
+            text: root.label;
+            color: root.active ? Theme.primary-strong : Theme.muted;
+            font-size: 10px;
+            font-weight: root.active ? 800 : 500;
+            horizontal-alignment: center;
+        }
+    }
+    TouchArea { clicked => { root.selected(); } }
+}
+
+component BottomNavBar inherits Rectangle {
+    in property <int> active: 3;
+    callback navigate(int);
+    background: Theme.card;
+    border-radius: 33px;
+    drop-shadow-blur: 26px;
+    drop-shadow-color: Theme.shadow;
+    drop-shadow-offset-y: 8px;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        alignment: center;
+        spacing: 2px;
+        NavItem { glyph: "⌂"; label: "Home"; active: root.active == 3; horizontal-stretch: 1; selected => { root.navigate(3); } }
+        NavItem { glyph: "▯"; label: "Devices"; active: root.active == 4; horizontal-stretch: 1; selected => { root.navigate(4); } }
+        NavItem { glyph: "✓"; label: "Security"; active: root.active == 5; horizontal-stretch: 1; selected => { root.navigate(5); } }
+        NavItem { glyph: "◔"; label: "Activity"; active: root.active == 6; horizontal-stretch: 1; selected => { root.navigate(6); } }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Protection Family";
+    width: 390px;
+    height: 844px;
+    preferred-width: 390px;
+    preferred-height: 844px;
+    background: Theme.bg;
+
+    // --- navigation state -------------------------------------------------
+    in-out property <int> screen: 0;          // 0 splash, 1 onboarding, 2 auth, 3..8 app, 9 AI, 10 device detail
+    in-out property <int> wizard-page: 0;
+
+    // --- auth / identity --------------------------------------------------
+    in property <bool> signed-in: false;
+    in property <string> user-name: "";
+    in property <string> user-initial: "A";
+    in property <string> user-email: "";
+    in property <string> user-role: "";
+    in property <string> family-id: "";
+    in property <string> family-name: "";
+    in property <bool> auth-busy: false;
+    in property <string> auth-error: "";
+    in property <bool> demo-available: true;
+
+    // --- connection mode --------------------------------------------------
+    in property <string> mode: "DEMO";        // DEMO | LIVE | NOT CONNECTED
+    in property <string> api-base: "";
+
+    // --- formatted labels (kept in Rust so no int/string coercion is needed)
+    in property <string> greeting: "Selamat pagi";
+    in property <string> online-label: "0 Online";
+    in property <string> alert-label: "0 Alert";
+    in property <string> summary-label: "";
+    in property <string> security-score: "0";
+    in property <string> security-hint: "";
+    in property <string> trusted-label: "0";
+    in property <string> credential-label: "0";
+    in property <string> family-meta: "";
+    in property <string> device-count-label: "0";
+    in property <string> member-count-label: "0";
+    in property <string> detail-notice: "";
+    in-out property <string> toast: "";
+    in property <string> empty-notif-hint: "Belum ada notifikasi.";
+
+    // --- prefs (loaded from /settings in LIVE, local in DEMO) -------------
+    in-out property <bool> pref-safe-browsing: true;
+    in-out property <bool> pref-ai-assistant: true;
+    in-out property <bool> pref-screen-time: false;
+    in-out property <bool> pref-notifications: true;
+
+    // --- data models ------------------------------------------------------
+    in property <[DeviceItem]> devices;
+    in property <[AuditItem]> activity;        // recent entries for Home
+    in property <[AuditItem]> audit;           // full family audit list
+    in property <[AuditItem]> security-audit;  // category == security only
+    in property <[NotificationItem]> notifications;
+    in property <[MemberItem]> members;
+    in property <[ConfirmationItem]> confirmations;
+    in property <DeviceItem> selected-device;
+    in-out property <string> selected-id: "";
+
+    // --- pairing modal (Tambah device) ------------------------------------
+    in property <bool> pairing-open: false;
+    in property <string> pairing-title: "Tambah perangkat";
+    in property <string> pairing-qr: "";
+    in property <string> pairing-code: "";
+    in property <string> pairing-meta: "";
+    callback pairing-close();
+
+    // --- callbacks implemented by Rust ------------------------------------
+    callback login-requested(string, string);
+    callback register-requested(string, string, string);
+    callback demo-login-requested();
+    callback onboarding-finished();
+    callback logout-requested();
+    callback refresh-requested();
+    callback add-device-requested();
+    callback mark-read-requested();
+    callback device-open-requested(string);
+    callback device-action-requested(string);
+    callback device-approve-requested(string);
+    callback device-suspend-requested(string);
+    callback device-resume-requested(string);
+    callback device-revoke-requested(string);
+    callback save-prefs-requested(bool, bool, bool, bool);
+    callback confirmation-approve-requested(string);
+    callback confirmation-reject-requested(string);
+
+    // Navigation helpers (kept in Slint; no data involved).
+    callback nav(int);
+
+    function go(target: int) {
+        if target == 3 || target == 4 || target == 5 || target == 6 {
+            root.screen = target;
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Screens (only the active one is visible; short fade for orientation)
+    // -----------------------------------------------------------------------
+    SplashScreen {
+        visible: root.screen == 0;
+        opacity: root.screen == 0 ? 1 : 0;
+        animate opacity { duration: 180ms; }
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        mode: root.mode;
+    }
+
+    OnboardingScreen {
+        visible: root.screen == 1;
+        opacity: root.screen == 1 ? 1 : 0;
+        animate opacity { duration: 160ms; }
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        page <=> root.wizard-page;
+        finished => { root.wizard-page = 0; root.onboarding-finished(); }
+    }
+
+    AuthScreen {
+        visible: root.screen == 2;
+        opacity: root.screen == 2 ? 1 : 0;
+        animate opacity { duration: 160ms; }
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        mode: root.mode;
+        error: root.auth-error;
+        busy: root.auth-busy;
+        demo-available: root.demo-available;
+        login(e, p) => { root.login-requested(e, p); }
+        register(e, p, n) => { root.register-requested(e, p, n); }
+        demo => { root.demo-login-requested(); }
+    }
+
+    HomeScreen {
+        visible: root.screen == 3;
+        opacity: root.screen == 3 ? 1 : 0;
+        animate opacity { duration: 180ms; }
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        devices: root.devices;
+        activity: root.activity;
+        user-name: root.user-name;
+        initial: root.user-initial;
+        greeting: root.greeting;
+        online-label: root.online-label;
+        alert-label: root.alert-label;
+        family-name: root.family-name;
+        mode: root.mode;
+        summary-label: root.summary-label;
+        open-notifications => { root.screen = 6; }
+        open-profile => { root.screen = 8; }
+        open-ai => { root.screen = 9; }
+        open-add => { root.add-device-requested(); }
+        open-settings => { root.screen = 7; }
+        refresh => { root.refresh-requested(); }
+        device-open(id) => { root.device-open-requested(id); }
+        device-action(id) => { root.device-action-requested(id); }
+    }
+
+    DevicesScreen {
+        visible: root.screen == 4;
+        opacity: root.screen == 4 ? 1 : 0;
+        animate opacity { duration: 180ms; }
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        devices: root.devices;
+        summary-label: root.summary-label;
+        mode: root.mode;
+        back => { root.screen = 3; }
+        refresh => { root.refresh-requested(); }
+        add => { root.add-device-requested(); }
+        device-open(id) => { root.device-open-requested(id); }
+    }
+
+    DeviceDetailScreen {
+        visible: root.screen == 10;
+        opacity: root.screen == 10 ? 1 : 0;
+        animate opacity { duration: 180ms; }
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        d: root.selected-device;
+        mode: root.mode;
+        notice: root.detail-notice;
+        back => { root.screen = 4; }
+        refresh => { root.refresh-requested(); }
+        approve => { root.device-approve-requested(root.selected-device.device-id); }
+        suspend => { root.device-suspend-requested(root.selected-device.device-id); }
+        resume => { root.device-resume-requested(root.selected-device.device-id); }
+        revoke => { root.device-revoke-requested(root.selected-device.device-id); }
+    }
+
+    SecurityScreen {
+        visible: root.screen == 5;
+        opacity: root.screen == 5 ? 1 : 0;
+        animate opacity { duration: 180ms; }
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        devices: root.devices;
+        audit: root.security-audit;
+        confirmations: root.confirmations;
+        mode: root.mode;
+        score-label: root.security-score;
+        trusted-label: root.trusted-label;
+        credential-label: root.credential-label;
+        score-hint: root.security-hint;
+        open-audit => { root.screen = 11; }
+        confirm-approve(id) => { root.confirmation-approve-requested(id); }
+        confirm-reject(id) => { root.confirmation-reject-requested(id); }
+    }
+
+    NotificationsScreen {
+        visible: root.screen == 6;
+        opacity: root.screen == 6 ? 1 : 0;
+        animate opacity { duration: 180ms; }
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        items: root.notifications;
+        mode: root.mode;
+        empty-hint: root.empty-notif-hint;
+        back => { root.screen = 3; }
+        mark-read => { root.mark-read-requested(); }
+        open-audit => { root.screen = 11; }
+    }
+
+    ActivityLogScreen {
+        visible: root.screen == 11;
+        opacity: root.screen == 11 ? 1 : 0;
+        animate opacity { duration: 180ms; }
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        audit: root.audit;
+        mode: root.mode;
+        back => { root.screen = 3; }
+    }
+
+    AiScreen {
+        visible: root.screen == 9;
+        opacity: root.screen == 9 ? 1 : 0;
+        animate opacity { duration: 180ms; }
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        devices: root.devices;
+        mode: root.mode;
+        back => { root.screen = 3; }
+    }
+
+    SettingsScreen {
+        visible: root.screen == 7;
+        opacity: root.screen == 7 ? 1 : 0;
+        animate opacity { duration: 180ms; }
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        family-name: root.family-name;
+        user-name: root.user-name;
+        user-email: root.user-email;
+        role: root.user-role;
+        mode: root.mode;
+        api-base: root.api-base;
+        member-count: root.members.length;
+        device-count: root.devices.length;
+        family-meta: root.family-meta;
+        pref-safe-browsing <=> root.pref-safe-browsing;
+        pref-ai-assistant <=> root.pref-ai-assistant;
+        pref-screen-time <=> root.pref-screen-time;
+        pref-notifications <=> root.pref-notifications;
+        back => { root.screen = 3; }
+        logout => { root.logout-requested(); }
+        refresh => { root.refresh-requested(); }
+        open-profile => { root.screen = 8; }
+        save-prefs => { root.save-prefs-requested(self.pref-safe-browsing, self.pref-ai-assistant, self.pref-screen-time, self.pref-notifications); }
+    }
+
+    ProfileScreen {
+        visible: root.screen == 8;
+        opacity: root.screen == 8 ? 1 : 0;
+        animate opacity { duration: 180ms; }
+        x: 0; y: 0; width: parent.width; height: parent.height;
+        user-name: root.user-name;
+        user-email: root.user-email;
+        initial: root.user-initial;
+        role: root.user-role;
+        family-name: root.family-name;
+        mode: root.mode;
+        members: root.members;
+        device-count: root.devices.length;
+        member-count: root.members.length;
+        device-label: root.device-count-label;
+        member-label: root.member-count-label;
+        back => { root.screen = 3; }
+        logout => { root.logout-requested(); }
+        open-settings => { root.screen = 7; }
+    }
+
+    // -----------------------------------------------------------------------
+    // Persistent chrome: bottom navigation + toast
+    // -----------------------------------------------------------------------
+    BottomNavBar {
+        visible: root.signed-in && (root.screen == 3 || root.screen == 4 || root.screen == 5 || root.screen == 6);
+        x: 16px;
+        y: parent.height - 92px;
+        width: parent.width - 32px;
+        height: 66px;
+        active: root.screen;
+        navigate(target) => { root.go(target); }
+    }
+
+    if root.toast != "" : Rectangle {
+        x: 24px;
+        y: parent.height - 160px;
+        width: parent.width - 48px;
+        height: toast-text.preferred-height + 24px;
+        border-radius: 16px;
+        background: #17212F;
+        opacity: 0.97;
+        toast-text := Text {
+            x: 14px; y: 12px;
+            width: parent.width - 28px;
+            text: root.toast;
+            color: #FFFFFF;
+            font-size: 13px;
+            font-weight: 600;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+        TouchArea { clicked => { root.toast = ""; } }
+    }
+
+    // Pairing modal: shows the one-time QR payload and fallback code created by
+    // POST /api/v1/family/:id/pairing-sessions. Rendered above everything else.
+    if root.pairing-open : Rectangle {
+        x: 0; y: 0;
+        width: parent.width;
+        height: parent.height;
+        background: #0F172AB3;
+        TouchArea { clicked => { root.pairing-close(); } }
+
+        Rectangle {
+            x: 18px;
+            y: (parent.height - pair-col.preferred-height - 40px) / 2;
+            width: parent.width - 36px;
+            height: pair-col.preferred-height + 40px;
+            border-radius: 26px;
+            background: Theme.card;
+            drop-shadow-blur: 30px;
+            drop-shadow-color: #0F172A66;
+            drop-shadow-offset-y: 10px;
+
+            pair-col := VerticalLayout {
+                x: 20px;
+                y: 20px;
+                width: parent.width - 40px;
+                spacing: 10px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    Text {
+                        text: root.pairing-title;
+                        color: Theme.ink;
+                        font-size: 19px;
+                        font-weight: 800;
+                        horizontal-stretch: 1;
+                        vertical-alignment: center;
+                    }
+                    CircleButton {
+                        glyph: "✕";
+                        size: 34px;
+                        bg: Theme.white-dim;
+                        fg: Theme.ink-soft;
+                        clicked => { root.pairing-close(); }
+                    }
+                }
+
+                Text {
+                    text: "Fallback code (sekali pakai)";
+                    color: Theme.muted;
+                    font-size: 12px;
+                    font-weight: 600;
+                }
+                Rectangle {
+                    height: 56px;
+                    border-radius: 16px;
+                    background: Theme.primary-soft;
+                    Text {
+                        text: root.pairing-code;
+                        color: Theme.primary-strong;
+                        font-size: 26px;
+                        font-weight: 800;
+                        letter-spacing: 3px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                Text {
+                    text: "QR payload (pairing token)";
+                    color: Theme.muted;
+                    font-size: 12px;
+                    font-weight: 600;
+                }
+                Rectangle {
+                    height: qr-text.preferred-height + 24px;
+                    border-radius: 16px;
+                    background: Theme.white-dim;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    qr-text := Text {
+                        x: 12px; y: 12px;
+                        width: parent.width - 24px;
+                        text: root.pairing-qr;
+                        color: Theme.ink-soft;
+                        font-size: 12px;
+                        wrap: char-wrap;
+                    }
+                }
+
+                Text {
+                    text: root.pairing-meta;
+                    color: Theme.muted;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+
+                PrimaryButton {
+                    label: "Tutup";
+                    btn-height: 46px;
+                    font-size: 15px;
+                    clicked => { root.pairing-close(); }
+                }
+            }
+        }
+    }
+}

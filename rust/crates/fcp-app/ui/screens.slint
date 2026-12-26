@@ -1,0 +1,1333 @@
+// All application screens. Each screen is a plain component that receives a
+// slice of application state and emits semantic callbacks; navigation and data
+// loading live in app.slint + Rust (src/lib.rs).
+
+import { Theme, Icons } from "theme.slint";
+import { ScrollView } from "std-widgets.slint";
+import {
+    DeviceItem, AuditItem, NotificationItem, MemberItem, ConfirmationItem,
+    Pill, PrimaryButton, CircleButton, DeviceGlyph, DeviceCard, StatusChip, ModeBadge,
+    ScreenHeader, InfoRow, AiBanner, MetricTile, ToggleRow,
+} from "components.slint";
+
+// ---------------------------------------------------------------------------
+// Shared input
+// ---------------------------------------------------------------------------
+
+component InputField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <bool> secret: false;
+    in property <bool> multiline: false;
+    in property <InputType> input-type: InputType.text;
+    in property <string> leading: "";
+    property <length> text-x: root.leading == "" ? 16px : 46px;
+    height: 54px;
+    border-radius: 16px;
+    background: Theme.white-dim;
+    border-width: 1.5px;
+    border-color: field.has-focus ? Theme.primary : transparent;
+    animate border-color { duration: 140ms; }
+    if root.leading != "" : Text {
+        x: 16px;
+        y: 17px;
+        text: root.leading;
+        color: Theme.muted;
+        font-size: 16px;
+        font-weight: 600;
+    }
+    field := TextInput {
+        x: root.text-x;
+        y: 0px;
+        width: parent.width - root.text-x - 14px;
+        height: parent.height;
+        text <=> root.text;
+        input-type: root.secret ? InputType.password : root.input-type;
+        vertical-alignment: center;
+        color: Theme.ink;
+        font-size: 16px;
+        font-weight: 500;
+        single-line: !root.multiline;
+        wrap: no-wrap;
+    }
+    if root.text == "" : Text {
+        text: root.placeholder;
+        color: #98A6B8;
+        font-size: 16px;
+        x: root.text-x;
+        y: 17px;
+        width: parent.width - root.text-x - 12px;
+        overflow: elide;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Splash
+// ---------------------------------------------------------------------------
+
+export component SplashScreen inherits Rectangle {
+    in property <string> mode: "DEMO";
+    background: Theme.bg;
+
+    // soft decorative shapes
+    Rectangle { width: 260px; height: 260px; border-radius: 130px; x: -90px; y: -70px; background: #E7F0FA; }
+    Rectangle { width: 200px; height: 200px; border-radius: 100px; x: parent.width - 110px; y: parent.height - 170px; background: #E4F3EB; }
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 14px;
+        padding-left: 32px;
+        padding-right: 32px;
+
+        Rectangle {
+            width: 104px;
+            height: 104px;
+            border-radius: 32px;
+            background: Theme.primary;
+            drop-shadow-blur: 28px;
+            drop-shadow-color: #B7CCE6;
+            drop-shadow-offset-y: 10px;
+            Rectangle {
+                width: 46px; height: 50px; border-radius: 12px;
+                x: (parent.width - self.width) / 2; y: 24px;
+                background: Theme.white;
+                Rectangle { x: 19px; y: 13px; width: 8px; height: 22px; border-radius: 4px; background: Theme.primary; }
+                Rectangle { x: 12px; y: 19px; width: 22px; height: 8px; border-radius: 4px; background: Theme.primary; }
+            }
+        }
+        Rectangle { height: 18px; background: transparent; }
+        Text {
+            text: "Protection Family";
+            color: Theme.ink;
+            font-size: 30px;
+            font-weight: 800;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: "Keluarga aman, satu ruang tenang.";
+            color: Theme.muted;
+            font-size: 15px;
+            horizontal-alignment: center;
+        }
+        Rectangle { height: 14px; background: transparent; }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            Rectangle { width: 10px; height: 10px; border-radius: 5px; background: Theme.primary; }
+            Rectangle { width: 10px; height: 10px; border-radius: 5px; background: #B9CCE4; }
+            Rectangle { width: 10px; height: 10px; border-radius: 5px; background: #B9CCE4; }
+        }
+        Text {
+            text: "Rust + Slint  •  v0.1.0";
+            color: Theme.muted;
+            font-size: 12px;
+            horizontal-alignment: center;
+        }
+    }
+
+    VerticalLayout {
+        alignment: end;
+        padding-bottom: 28px;
+        ModeBadge { mode: root.mode; }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Onboarding
+// ---------------------------------------------------------------------------
+
+export component OnboardingScreen inherits Rectangle {
+    in-out property <int> page: 0;
+    callback finished();
+    background: Theme.bg;
+
+    property <string> title: root.page == 0 ? "Satu ruang untuk seluruh keluarga" : (root.page == 1 ? "Semua perangkat, satu pandangan" : "Kendali aman, tanpa ribet");
+    property <string> body: root.page == 0 ? "Family Space menyatukan anggota, perangkat, dan aktivitas penting tanpa grup chat yang berantakan." : (root.page == 1 ? "Lihat siapa yang online, siapa yang butuh bantuan, dan perangkat mana yang perlu perhatian." : "Perubahan sensitif melewati persetujuan ganda dan setiap tindakan tercatat di audit log.");
+    property <string> glyph: root.page == 0 ? "home" : (root.page == 1 ? "devices" : "shield");
+    property <color> tint: root.page == 0 ? Theme.primary : (root.page == 1 ? Theme.green : #7A5FC0);
+    property <color> tint-soft: root.page == 0 ? Theme.primary-soft : (root.page == 1 ? Theme.green-soft : #EFEAF9);
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 16px;
+
+        HorizontalLayout {
+            height: 44px;
+            Rectangle { horizontal-stretch: 1; }
+            PrimaryButton {
+                label: "Lewati";
+                btn-height: 38px;
+                font-size: 14px;
+                tone: Theme.card;
+                foreground: Theme.muted;
+                clicked => { root.finished(); }
+            }
+        }
+
+        Rectangle { vertical-stretch: 1; background: transparent; }
+
+        Rectangle {
+            height: 240px;
+            Rectangle {
+                width: 200px; height: 200px; border-radius: 100px;
+                x: (parent.width - self.width) / 2; y: 20px;
+                background: root.tint-soft;
+            }
+            Rectangle {
+                width: 120px; height: 120px; border-radius: 36px;
+                x: (parent.width - self.width) / 2; y: 60px;
+                background: Theme.card;
+                drop-shadow-blur: 26px; drop-shadow-color: Theme.shadow; drop-shadow-offset-y: 10px;
+                Text {
+                    text: root.page == 0 ? "⌂" : (root.page == 1 ? "▯" : "✓");
+                    color: root.tint;
+                    font-size: 56px;
+                    font-weight: 700;
+                    width: parent.width; height: parent.height;
+                    horizontal-alignment: center; vertical-alignment: center;
+                }
+            }
+        }
+
+        Rectangle { height: 6px; background: transparent; }
+
+        Text {
+            text: root.title;
+            color: Theme.ink;
+            font-size: 28px;
+            font-weight: 800;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        Text {
+            text: root.body;
+            color: Theme.muted;
+            font-size: 15px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            
+        }
+
+        Rectangle { vertical-stretch: 1; background: transparent; }
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            Rectangle { width: root.page == 0 ? 26px : 9px; height: 9px; border-radius: 5px; background: root.page == 0 ? Theme.primary : #C5D3E2; animate width { duration: 160ms; } }
+            Rectangle { width: root.page == 1 ? 26px : 9px; height: 9px; border-radius: 5px; background: root.page == 1 ? Theme.primary : #C5D2E2; animate width { duration: 160ms; } }
+            Rectangle { width: root.page == 2 ? 26px : 9px; height: 9px; border-radius: 5px; background: root.page == 2 ? Theme.primary : #C5D2E2; animate width { duration: 160ms; } }
+        }
+        Rectangle { height: 6px; background: transparent; }
+        PrimaryButton {
+            label: root.page == 2 ? "Mulai Sekarang" : "Lanjut";
+            btn-height: 54px;
+            font-size: 17px;
+            clicked => {
+                if root.page < 2 { root.page += 1; } else { root.finished(); }
+            }
+        }
+        Rectangle { height: 6px; background: transparent; }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Auth (login / register / explicit demo entry)
+// ---------------------------------------------------------------------------
+
+export component AuthScreen inherits Rectangle {
+    in property <string> mode: "DEMO";
+    in-out property <string> error: "";
+    in property <bool> busy: false;
+    in property <bool> demo-available: true;
+    callback login(string, string);
+    callback register(string, string, string);
+    callback demo();
+    background: Theme.bg;
+
+    in-out property <bool> is-register: false;
+    in-out property <string> email: "";
+    in-out property <string> password: "";
+    in-out property <string> display-name: "";
+    property <bool> can-submit: root.email != "" && root.password != "" && (!root.is-register || root.display-name != "");
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            height: 40px;
+            alignment: start;
+            ModeBadge { mode: root.mode; }
+            Rectangle { horizontal-stretch: 1; }
+        }
+
+        Rectangle { height: 8px; background: transparent; }
+
+        Rectangle {
+            width: 60px; height: 60px; border-radius: 20px; background: Theme.primary;
+            Rectangle { x: 22px; y: 12px; width: 16px; height: 36px; border-radius: 8px; background: Theme.white;
+                Rectangle { x: 6px; y: 25px; width: 4px; height: 15px; border-radius: 2px; background: Theme.primary; }
+                Rectangle { x: 2px; y: 29px; width: 12px; height: 4px; border-radius: 2px; background: Theme.primary; }
+            }
+        }
+
+        Text {
+            text: root.is-register ? "Buat akun keluarga" : "Masuk ke Family Space";
+            color: Theme.ink;
+            font-size: 27px;
+            font-weight: 800;
+            wrap: word-wrap;
+        }
+        Text {
+            text: root.is-register ? "Satu akun untuk mengelola perangkat dan anggota keluarga." : "Lanjutkan dari perangkat ini. Sesi disimpan aman dan dapat dicabut kapan saja.";
+            color: Theme.muted;
+            font-size: 14px;
+            wrap: word-wrap;
+            
+        }
+
+        Rectangle { height: 6px; background: transparent; }
+
+        // segmented switch
+        Rectangle {
+            height: 48px;
+            border-radius: 16px;
+            background: Theme.white-dim;
+            HorizontalLayout {
+                padding: 4px;
+                spacing: 4px;
+                Rectangle {
+                    horizontal-stretch: 1; border-radius: 12px;
+                    background: !root.is-register ? Theme.card : transparent;
+                    drop-shadow-blur: !root.is-register ? 12px : 0px;
+                    drop-shadow-color: Theme.shadow;
+                    Text { text: "Masuk"; color: !root.is-register ? Theme.primary-strong : Theme.muted; font-size: 15px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    TouchArea { clicked => { root.is-register = false; root.error = ""; } }
+                }
+                Rectangle {
+                    horizontal-stretch: 1; border-radius: 12px;
+                    background: root.is-register ? Theme.card : transparent;
+                    drop-shadow-blur: root.is-register ? 12px : 0px;
+                    drop-shadow-color: Theme.shadow;
+                    Text { text: "Daftar"; color: root.is-register ? Theme.primary-strong : Theme.muted; font-size: 15px; font-weight: 700; horizontal-alignment: center; vertical-alignment: center; }
+                    TouchArea { clicked => { root.is-register = true; root.error = ""; } }
+                }
+            }
+        }
+
+        Rectangle { height: 2px; background: transparent; }
+
+        if root.is-register : InputField {
+            text <=> root.display-name;
+            placeholder: "Nama tampilan (mis. Ibu Sari)";
+            leading: "Aa";
+        }
+        InputField {
+            text <=> root.email;
+            placeholder: "Email";
+            input-type: InputType.text;
+            leading: "@";
+        }
+        InputField {
+            text <=> root.password;
+            placeholder: "Kata sandi (min. 10 karakter)";
+            secret: true;
+            leading: "••";
+        }
+
+        if root.error != "" : Rectangle {
+            background: Theme.red-soft;
+            border-radius: 14px;
+            height: error-text.preferred-height + 20px;
+            error-text := Text {
+                x: 12px; y: 10px;
+                width: parent.width - 24px;
+                text: root.error;
+                color: Theme.red-deep;
+                font-size: 13px;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+        }
+
+        Rectangle { height: 4px; background: transparent; }
+
+        PrimaryButton {
+            label: root.busy ? "Memproses…" : (root.is-register ? "Daftar & Masuk" : "Masuk");
+            btn-height: 54px;
+            font-size: 17px;
+            active: !root.busy && root.can-submit;
+            clicked => {
+                if root.is-register {
+                    root.register(root.email, root.password, root.display-name);
+                } else {
+                    root.login(root.email, root.password);
+                }
+            }
+        }
+
+        Rectangle { vertical-stretch: 1; background: transparent; }
+
+        if root.demo-available : Rectangle {
+            background: Theme.primary-soft;
+            border-radius: 18px;
+            height: 92px;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 6px;
+                Text {
+                    text: "Mode DEMO — data contoh, bukan dari server.";
+                    color: Theme.primary-strong;
+                    font-size: 12px;
+                    font-weight: 700;
+                }
+                PrimaryButton {
+                    label: "Jelajahi dengan data demo";
+                    btn-height: 40px;
+                    font-size: 14px;
+                    tone: Theme.card;
+                    foreground: Theme.primary-strong;
+                    clicked => { root.demo(); }
+                }
+            }
+        }
+        if !root.demo-available : Text {
+            text: "Server dikonfigurasi lewat FCP_API_BASE. Tanpa koneksi, layar lain akan menampilkan status NOT CONNECTED.";
+            color: Theme.muted;
+            font-size: 12px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        Rectangle { height: 8px; background: transparent; }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Family Space (Home)
+// ---------------------------------------------------------------------------
+
+export component HomeScreen inherits Rectangle {
+    in property <[DeviceItem]> devices;
+    in property <[AuditItem]> activity;
+    in property <string> user-name: "Ibu Sari";
+    in property <string> initial: "A";
+    in property <string> greeting: "Selamat pagi";
+    in property <string> online-label: "0 Online";
+    in property <string> alert-label: "0 Alert";
+    in property <string> family-name: "";
+    in property <string> mode: "DEMO";
+    in property <string> summary-label: "";
+    callback open-notifications();
+    callback open-profile();
+    callback open-ai();
+    callback device-open(string);
+    callback device-action(string);
+    callback open-add();
+    callback open-settings();
+    callback refresh();
+    background: Theme.bg;
+
+    ScrollView {
+        width: parent.width;
+        height: parent.height;
+        VerticalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 14px;
+            padding-bottom: 118px;
+            spacing: 12px;
+
+            // Header: avatar + greeting + bell
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                Rectangle {
+                    width: 52px; height: 52px; border-radius: 26px; background: #D9F0E2;
+                    Text { text: root.initial; color: #2D8B5F; font-size: 21px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+                    TouchArea { clicked => { root.open-profile(); } }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 1px;
+                    Text { text: root.greeting; color: Theme.muted; font-size: 14px; font-weight: 500; }
+                    Text { text: "Family Space"; color: Theme.ink; font-size: 29px; font-weight: 800; }
+                }
+                Rectangle {
+                    width: 48px; height: 48px; border-radius: 24px; background: Theme.card;
+                    drop-shadow-blur: 18px; drop-shadow-color: Theme.shadow; drop-shadow-offset-y: 4px;
+                    Text { text: "◔"; color: Theme.ink; font-size: 23px; horizontal-alignment: center; vertical-alignment: center; }
+                    Rectangle { x: 25px; y: 8px; width: 12px; height: 12px; border-radius: 6px; background: Theme.red; }
+                    TouchArea { clicked => { root.open-notifications(); } }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Pill { label: root.online-label; dot: Theme.green; bg: Theme.card; fg: Theme.ink; }
+                Pill { label: root.alert-label; dot: Theme.red; bg: Theme.card; fg: Theme.ink; }
+                Rectangle { horizontal-stretch: 1; background: transparent; }
+                ModeBadge { mode: root.mode; }
+            }
+
+            if root.summary-label != "" : Text {
+                text: root.summary-label;
+                color: Theme.muted;
+                font-size: 12px;
+                font-weight: 500;
+                wrap: word-wrap;
+            }
+
+            // Device cards with the AI banner injected after the second card,
+            // mirroring the reference layout.
+            if root.devices.length == 0 : Rectangle {
+                height: 180px;
+                border-radius: 24px;
+                background: Theme.card;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    Text { text: "Belum ada perangkat"; color: Theme.ink; font-size: 18px; font-weight: 700; horizontal-alignment: center; }
+                    Text { text: "Tambahkan device untuk mulai memantau keluarga."; color: Theme.muted; font-size: 13px; horizontal-alignment: center; }
+                    PrimaryButton { label: "+  Tambah device"; btn-height: 40px; font-size: 14px; clicked => { root.open-add(); } }
+                }
+            }
+            for d in root.devices : VerticalLayout {
+                spacing: 12px;
+                DeviceCard {
+                    d: d;
+                    opened => { root.device-open(d.device_id); }
+                    action => { root.device-action(d.device_id); }
+                }
+                if d.idx == 1 : AiBanner { ask => { root.open-ai(); } }
+            }
+            if root.devices.length > 0 && root.devices.length <= 2 : AiBanner { ask => { root.open-ai(); } }
+
+            // Recent activity
+            Rectangle {
+                background: Theme.card;
+                border-radius: 24px;
+                height: 64px + (root.activity.length == 0 ? 46px : root.activity.length * 52px);
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 2px;
+                    Text { text: "Aktivitas terbaru"; color: Theme.ink; font-size: 16px; font-weight: 800; }
+                    Rectangle { height: 4px; background: transparent; }
+                    if root.activity.length == 0 : Text { text: "Belum ada aktivitas tercatat."; color: Theme.muted; font-size: 13px; }
+                    for a in root.activity : Rectangle {
+                        height: 52px;
+                        background: transparent;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            Rectangle {
+                                width: 8px; height: 8px; border-radius: 4px; y: 20px;
+                                background: a.tone == "danger" ? Theme.red : (a.tone == "ok" ? Theme.green : (a.tone == "warn" ? Theme.amber : Theme.primary));
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 1px;
+                                Text { text: a.title; color: Theme.ink; font-size: 14px; font-weight: 500; overflow: elide; }
+                                if a.detail != "" : Text { text: a.detail; color: Theme.muted; font-size: 11px; overflow: elide; }
+                            }
+                            Text { text: a.time; color: Theme.muted; font-size: 12px; vertical-alignment: center; }
+                        }
+                    }
+                }
+            }
+
+            // footer shortcuts
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                PrimaryButton {
+                    label: "+  Tambah device";
+                    btn-height: 40px; font-size: 13px;
+                    tone: Theme.primary; foreground: Theme.white;
+                    horizontal-stretch: 1;
+                    clicked => { root.open-add(); }
+                }
+                PrimaryButton {
+                    label: "⚙  Pengaturan";
+                    btn-height: 40px; font-size: 13px;
+                    tone: Theme.card; foreground: Theme.ink-soft;
+                    horizontal-stretch: 1;
+                    clicked => { root.open-settings(); }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Devices list
+// ---------------------------------------------------------------------------
+
+component HeightSpacer inherits Rectangle { width: 0px; height: 0px; background: transparent; }
+
+export component DevicesScreen inherits Rectangle {
+    in property <[DeviceItem]> devices;
+    in property <string> summary-label: "";
+    in property <string> mode: "DEMO";
+    callback back();
+    callback device-open(string);
+    callback add();
+    callback refresh();
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 14px;
+        padding-bottom: 104px;
+        spacing: 12px;
+
+        ScreenHeader {
+            title: "Devices";
+            subtitle: root.summary-label;
+            show-back: false;
+            trailing-glyph: "+";
+            trailing => { root.add(); }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            ModeBadge { mode: root.mode; }
+            Rectangle { horizontal-stretch: 1; background: transparent; }
+            PrimaryButton { label: "↻  Muat ulang"; btn-height: 34px; font-size: 13px; tone: Theme.card; foreground: Theme.primary-strong; clicked => { root.refresh(); } }
+        }
+
+        ScrollView {
+            vertical-stretch: 1;
+            width: parent.width;
+            VerticalLayout {
+                spacing: 10px;
+                padding-bottom: 20px;
+                if root.devices.length == 0 : Rectangle {
+                    height: 160px; border-radius: 22px; background: Theme.card;
+                    Text { text: "Tidak ada perangkat pada family ini."; color: Theme.muted; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
+                }
+                for d in root.devices : Rectangle {
+                    background: Theme.card;
+                    border-radius: 20px;
+                    height: 92px;
+                    HorizontalLayout {
+                        padding: 14px;
+                        spacing: 12px;
+                        alignment: start;
+                        Rectangle {
+                            width: 48px; height: 48px; border-radius: 15px;
+                            background: d.attention ? Theme.red-soft : (d.kind == "tablet" ? Theme.green-soft : Theme.primary-soft);
+                            DeviceGlyph { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; kind: d.kind; fg: d.attention ? Theme.red-deep : (d.kind == "tablet" ? Theme.green : Theme.primary); }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 3px;
+                            Text { text: d.name; color: Theme.ink; font-size: 16px; font-weight: 700; overflow: elide; }
+                            Text { text: d.os + (d.agent != "" ? "  •  agent " + d.agent : ""); color: Theme.muted; font-size: 12px; overflow: elide; }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: start;
+                                HeightSpacer { }
+                                StatusChip { label: d.trust; tone: d.trust == "TRUSTED" ? "ok" : (d.trust == "PENDING" ? "warn" : (d.trust == "REVOKED" || d.trust == "REJECTED" ? "danger" : "info")); dot: true; }
+                                if d.attention : StatusChip { label: "Perlu perhatian"; tone: "danger"; }
+                            }
+                        }
+                        Text { text: "›"; color: Theme.muted; font-size: 22px; font-weight: 600; vertical-alignment: center; }
+                    }
+                    TouchArea { clicked => { root.device-open(d.device_id); } }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Device detail / management
+// ---------------------------------------------------------------------------
+
+export component DeviceDetailScreen inherits Rectangle {
+    in property <DeviceItem> d;
+    in property <string> mode: "DEMO";
+    in property <string> notice: "";
+    callback back();
+    callback approve();
+    callback suspend();
+    callback resume();
+    callback revoke();
+    callback refresh();
+    background: Theme.bg;
+
+    ScrollView {
+        width: parent.width;
+        height: parent.height;
+        VerticalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 14px;
+            padding-bottom: 28px;
+            spacing: 12px;
+
+            ScreenHeader {
+                title: root.d.name;
+                subtitle: "Device Management";
+                show-back: true;
+                trailing-glyph: "↻";
+                back => { root.back(); }
+                trailing => { root.refresh(); }
+            }
+
+            Rectangle {
+                background: Theme.card;
+                border-radius: 24px;
+                height: 158px;
+                HorizontalLayout {
+                    padding: 18px;
+                    spacing: 14px;
+                    alignment: start;
+                    Rectangle {
+                        width: 72px; height: 72px; border-radius: 22px;
+                        background: root.d.attention ? Theme.red-soft : Theme.primary-soft;
+                        DeviceGlyph { x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; kind: root.d.kind; fg: root.d.attention ? Theme.red-deep : Theme.primary; }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 6px;
+                        Text { text: root.d.name; color: Theme.ink; font-size: 21px; font-weight: 800; overflow: elide; }
+                        Text { text: root.d.model != "" ? root.d.model + "  •  " + root.d.os : root.d.os; color: Theme.muted; font-size: 13px; overflow: elide; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            StatusChip { label: root.d.trust; tone: root.d.trust == "TRUSTED" ? "ok" : (root.d.trust == "PENDING" ? "warn" : (root.d.trust == "REVOKED" || root.d.trust == "REJECTED" ? "danger" : "info")); dot: true; }
+                            StatusChip { label: root.d.status; tone: root.d.status == "ONLINE" ? "ok" : "neutral"; dot: true; }
+                        }
+                    }
+                }
+            }
+
+            if root.notice != "" : Rectangle {
+                background: Theme.amber-soft;
+                border-radius: 16px;
+                height: nt.preferred-height + 22px;
+                nt := Text { x: 14px; y: 11px; width: parent.width - 28px; text: root.notice; color: Theme.amber; font-size: 13px; font-weight: 600; wrap: word-wrap; }
+            }
+
+            // Trust actions
+            Rectangle {
+                background: Theme.card;
+                border-radius: 24px;
+                height: actions-layout.preferred-height + 32px;
+                actions-layout := VerticalLayout {
+                    x: 16px; y: 16px; width: parent.width - 32px;
+                    spacing: 10px;
+                    Text { text: "Kendali kepercayaan"; color: Theme.ink; font-size: 16px; font-weight: 800; }
+                    Text { text: root.d.trust == "PENDING" ? "Perangkat menunggu persetujuan. Kredensial baru diterbitkan setelah Anda menyetujui." : (root.d.trust == "TRUSTED" ? "Perangkat tepercaya. Anda dapat menangguhkan sementara atau mencabutnya." : (root.d.trust == "SUSPENDED" ? "Perangkat sedang ditangguhkan. Aktifkan kembali atau cabut." : "Perangkat sudah dicabut. Tidak ada tindakan lanjutan.")); color: Theme.muted; font-size: 13px; wrap: word-wrap; }
+                    if root.d.trust == "PENDING" : PrimaryButton { label: "✓  Setujui Enrollment"; btn-height: 48px; clicked => { root.approve(); } }
+                    if root.d.trust == "TRUSTED" : PrimaryButton { label: "Tangguhkan Sementara"; btn-height: 46px; tone: Theme.primary-soft; foreground: Theme.primary-strong; clicked => { root.suspend(); } }
+                    if root.d.trust == "SUSPENDED" : PrimaryButton { label: "Aktifkan Kembali"; btn-height: 46px; clicked => { root.resume(); } }
+                    if root.d.trust == "TRUSTED" || root.d.trust == "SUSPENDED" || root.d.trust == "PENDING" : PrimaryButton { label: "Cabut Perangkat"; btn-height: 46px; tone: Theme.red-soft; foreground: Theme.red-deep; clicked => { root.revoke(); } }
+                }
+            }
+
+            // Credential card
+            Rectangle {
+                background: Theme.card;
+                border-radius: 24px;
+                height: cred-layout.preferred-height + 32px;
+                cred-layout := VerticalLayout {
+                    x: 16px; y: 16px; width: parent.width - 32px;
+                    spacing: 8px;
+                    Text { text: "Kredensial perangkat"; color: Theme.ink; font-size: 16px; font-weight: 800; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Rectangle { horizontal-stretch: 1; background: transparent; Text { text: "Status"; color: Theme.muted; font-size: 13px; } }
+                        Text { text: root.d.credential; color: root.d.credential == "ACTIVE" ? Theme.green : (root.d.credential == "NONE" ? Theme.red-deep : Theme.amber); font-size: 13px; font-weight: 800; }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Rectangle { horizontal-stretch: 1; background: transparent; Text { text: "Key ID"; color: Theme.muted; font-size: 13px; } }
+                        Text { text: root.d.key_id != "" ? root.d.key_id : "—"; color: Theme.ink; font-size: 13px; font-weight: 700; }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        Rectangle { horizontal-stretch: 1; background: transparent; Text { text: "Terakhir terlihat"; color: Theme.muted; font-size: 13px; } }
+                        Text { text: root.d.last_seen != "" ? root.d.last_seen : "—"; color: Theme.ink; font-size: 13px; font-weight: 600; }
+                    }
+                    Rectangle { height: 2px; background: transparent; }
+                    Text { text: "Rotasi kredensial dilakukan oleh agent di perangkat dengan bukti kepemilikan private key Ed25519 (proof of possession). Aplikasi ini tidak pernah meminta atau menyimpan private key."; color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+                }
+            }
+
+            // Info rows
+            Rectangle {
+                background: Theme.card;
+                border-radius: 24px;
+                height: 180px;
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 2px;
+                    InfoRow { title: "Platform"; detail: root.d.agent != "" ? "Agent versi " + root.d.agent : "Belum terdaftar oleh agent"; tone: "info"; show-dot: false; meta: "OS"; }
+                    InfoRow { title: "Penyimpanan"; detail: root.d.has_storage ? root.d.storage_free + " kosong dari kapasitas" : "Belum dilaporkan agent"; tone: root.d.attention ? "danger" : "ok"; show-dot: false; meta: root.d.has_storage ? "Baterai " + root.d.battery-label : ""; }
+                    InfoRow { title: "Device ID"; detail: root.d.device_id; tone: "neutral"; show-dot: false; meta: ""; }
+                }
+            }
+            Text { text: "Mode data: " + root.mode; color: Theme.muted; font-size: 12px; horizontal-alignment: center; }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Security Center
+// ---------------------------------------------------------------------------
+
+export component SecurityScreen inherits Rectangle {
+    in property <[DeviceItem]> devices;
+    in property <[AuditItem]> audit;
+    in property <[ConfirmationItem]> confirmations;
+    in property <string> mode: "DEMO";
+    in property <string> score-label: "0";
+    in property <string> trusted-label: "0";
+    in property <string> credential-label: "0";
+    in property <string> score-hint: "";
+    callback back();
+    callback open-audit();
+    callback confirm-approve(string);
+    callback confirm-reject(string);
+    background: Theme.bg;
+
+    ScrollView {
+        width: parent.width;
+        height: parent.height;
+        VerticalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 14px;
+            padding-bottom: 118px;
+            spacing: 12px;
+
+            ScreenHeader {
+                title: "Security Center";
+                subtitle: "Kredensial, status kepercayaan, dan audit keamanan";
+                show-back: false;
+                trailing-glyph: "≡";
+                trailing => { root.open-audit(); }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                ModeBadge { mode: root.mode; }
+                Rectangle { horizontal-stretch: 1; background: transparent; }
+            }
+
+            // Hero score card
+            Rectangle {
+                height: 150px;
+                border-radius: 24px;
+                background: Theme.primary;
+                HorizontalLayout {
+                    padding: 20px;
+                    spacing: 16px;
+                    alignment: center;
+                    Rectangle {
+                        width: 92px; height: 92px; border-radius: 46px;
+                        background: #FFFFFF22;
+                        border-width: 5px; border-color: #8FC5A9;
+                        Text { text: root.score-label; color: Theme.white; font-size: 28px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 4px;
+                        alignment: center;
+                        Text { text: "Skor keamanan keluarga"; color: #DCE9F8; font-size: 13px; font-weight: 600; }
+                        Text { text: root.score-hint; color: Theme.white; font-size: 17px; font-weight: 800; wrap: word-wrap; }
+                        Text { text: "Enkripsi Ed25519 • audit hash-chain"; color: #C9DDF4; font-size: 12px; }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                MetricTile { horizontal-stretch: 1; value: root.trusted-label; label: "Tepercaya"; hint: "TRUSTED"; accent: Theme.green; soft: Theme.green-soft; }
+                MetricTile { horizontal-stretch: 1; value: root.credential-label; label: "Kredensial aktif"; hint: "KEY_PIN"; accent: Theme.primary; soft: Theme.primary-soft; }
+            }
+
+            Rectangle {
+                background: Theme.card;
+                border-radius: 24px;
+                height: conf-col.preferred-height + 32px;
+                conf-col := VerticalLayout {
+                    padding: 16px;
+                    spacing: 8px;
+                    Text { text: "Persetujuan tertunda"; color: Theme.ink; font-size: 16px; font-weight: 800; }
+                    Text { text: "Perubahan sensitif (mis. role) butuh persetujuan ganda. Inisiator dan target tidak boleh menyetujui sendiri."; color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+                    if root.confirmations.length == 0 : Text { text: "Tidak ada konfirmasi tertunda."; color: Theme.muted; font-size: 13px; }
+                    for c in root.confirmations : Rectangle {
+                        border-radius: 16px;
+                        background: Theme.white-dim;
+                        height: 118px;
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 4px;
+                            Text { text: c.title; color: Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; }
+                            Text { text: c.detail; color: Theme.muted; font-size: 12px; wrap: word-wrap; max-lines: 2; overflow: elide; }
+                            Text { text: "Kedaluwarsa: " + c.expires; color: Theme.muted; font-size: 11px; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                PrimaryButton { label: "Setujui"; btn-height: 34px; font-size: 12px; tone: Theme.green-soft; foreground: Theme.green; clicked => { root.confirm-approve(c.confirmation-id); } }
+                                PrimaryButton { label: "Tolak"; btn-height: 34px; font-size: 12px; tone: Theme.red-soft; foreground: Theme.red-deep; clicked => { root.confirm-reject(c.confirmation-id); } }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                background: Theme.card;
+                border-radius: 24px;
+                height: 60px + (root.devices.length == 0 ? 44px : root.devices.length * 48px);
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 2px;
+                    Text { text: "Status perangkat"; color: Theme.ink; font-size: 16px; font-weight: 800; }
+                    Rectangle { height: 4px; background: transparent; }
+                    if root.devices.length == 0 : Text { text: "Belum ada perangkat."; color: Theme.muted; font-size: 13px; }
+                    for d in root.devices : Rectangle {
+                        height: 48px;
+                        background: transparent;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            Rectangle { width: 36px; height: 36px; border-radius: 12px; y: 4px; background: d.attention ? Theme.red-soft : Theme.primary-soft;
+                                DeviceGlyph { kind: d.kind; fg: d.attention ? Theme.red-deep : Theme.primary; width: 26px; height: 24px; x: 5px; y: 6px; }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1; alignment: center; spacing: 0px;
+                                Text { text: d.name; color: Theme.ink; font-size: 14px; font-weight: 600; overflow: elide; }
+                                Text { text: d.credential + "  •  " + (d.key_id != "" ? d.key_id : "tanpa key"); color: Theme.muted; font-size: 11px; overflow: elide; }
+                            }
+                            StatusChip { label: d.trust; tone: d.trust == "TRUSTED" ? "ok" : (d.trust == "PENDING" ? "warn" : (d.trust == "REVOKED" || d.trust == "REJECTED" ? "danger" : "info")); dot: true; }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                background: Theme.card;
+                border-radius: 24px;
+                height: 60px + (root.audit.length == 0 ? 44px : root.audit.length * 56px);
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 2px;
+                    Text { text: "Audit keamanan"; color: Theme.ink; font-size: 16px; font-weight: 800; }
+                    Rectangle { height: 4px; background: transparent; }
+                    if root.audit.length == 0 : Text { text: "Belum ada catatan keamanan."; color: Theme.muted; font-size: 13px; }
+                    for a in root.audit : InfoRow {
+                        title: a.title;
+                        detail: a.action + (a.result != "SUCCESS" ? "  •  " + a.result : "");
+                        meta: a.time;
+                        tone: a.tone;
+                        show-dot: a.tone != "ok";
+                    }
+                }
+            }
+
+            Text {
+                text: "Temuan keamanan backend yang sudah tercatat (P1 audit gap, P1 scope ADULT_MEMBER, P2 not_after nullable, race RevokePairing) dilacak di docs/security-verification.md.";
+                color: Theme.muted;
+                font-size: 11px;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Notifications (Activity)
+// ---------------------------------------------------------------------------
+
+export component NotificationsScreen inherits Rectangle {
+    in property <[NotificationItem]> items;
+    in property <string> mode: "DEMO";
+    in property <string> empty-hint: "Belum ada notifikasi.";
+    callback back();
+    callback mark-read();
+    callback open-audit();
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 14px;
+        padding-bottom: 104px;
+        spacing: 12px;
+
+        ScreenHeader {
+            title: "Notifications";
+            subtitle: "Aktivitas dan peringatan keluarga";
+            show-back: false;
+            trailing-glyph: "✓";
+            trailing => { root.mark-read(); }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            ModeBadge { mode: root.mode; }
+            Rectangle { horizontal-stretch: 1; background: transparent; }
+            PrimaryButton { label: "Buka Activity Log"; btn-height: 34px; font-size: 13px; tone: Theme.card; foreground: Theme.primary-strong; clicked => { root.open-audit(); } }
+        }
+
+        ScrollView {
+            vertical-stretch: 1;
+            width: parent.width;
+            VerticalLayout {
+                spacing: 10px;
+                padding-bottom: 16px;
+                if root.items.length == 0 : Rectangle {
+                    height: 150px; border-radius: 22px; background: Theme.card;
+                    Text { text: root.empty-hint; color: Theme.muted; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap; }
+                }
+                for n in root.items : Rectangle {
+                    height: 96px;
+                    border-radius: 20px;
+                    background: n.unread ? Theme.card : #F8FAFD;
+                    border-width: 1px;
+                    border-color: n.unread ? transparent : Theme.line;
+                    HorizontalLayout {
+                        padding: 14px;
+                        spacing: 12px;
+                        alignment: start;
+                        Rectangle {
+                            width: 42px; height: 42px; border-radius: 14px; y: 2px;
+                            background: n.tone == "danger" ? Theme.red-soft : (n.tone == "warn" ? Theme.amber-soft : (n.tone == "ok" ? Theme.green-soft : Theme.primary-soft));
+                            Text { text: n.tone == "danger" ? "!" : (n.tone == "warn" ? "!" : (n.tone == "ok" ? "✓" : "i")); color: n.tone == "danger" ? Theme.red-deep : (n.tone == "warn" ? Theme.amber : (n.tone == "ok" ? Theme.green : Theme.primary)); font-size: 18px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 3px;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                alignment: start;
+                                Text { text: n.title; color: Theme.ink; font-size: 15px; font-weight: 700; horizontal-stretch: 1; overflow: elide; }
+                                if n.unread : Rectangle { width: 8px; height: 8px; border-radius: 4px; y: 5px; background: Theme.primary; }
+                            }
+                            Text { text: n.body; color: Theme.muted; font-size: 13px; wrap: word-wrap; max-lines: 2; overflow: elide; }
+                            Text { text: n.time; color: #8B99AC; font-size: 11px; }
+                        }
+                    }
+                }
+                Text { text: "Aktivitas diambil dari audit log (activity + security). Endpoint notifikasi khusus belum ada di backend; daftar ini diturunkan dari audit."; color: Theme.muted; font-size: 11px; wrap: word-wrap; }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Activity Log (audit list)
+// ---------------------------------------------------------------------------
+
+export component ActivityLogScreen inherits Rectangle {
+    in property <[AuditItem]> audit;
+    in property <string> mode: "DEMO";
+    callback back();
+    background: Theme.bg;
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 14px;
+        padding-bottom: 20px;
+        spacing: 12px;
+        ScreenHeader { title: "Activity Log"; subtitle: "Audit log ber-hash chain (family scope)"; show-back: true; back => { root.back(); } }
+        HorizontalLayout { spacing: 8px; alignment: start; ModeBadge { mode: root.mode; } Rectangle { horizontal-stretch: 1; background: transparent; } }
+        ScrollView {
+            vertical-stretch: 1;
+            width: parent.width;
+            VerticalLayout {
+                spacing: 8px;
+                padding-bottom: 20px;
+                if root.audit.length == 0 : Text { text: "Belum ada entri audit."; color: Theme.muted; font-size: 14px; }
+                for a in root.audit : Rectangle {
+                    height: 78px;
+                    border-radius: 18px;
+                    background: Theme.card;
+                    HorizontalLayout {
+                        padding: 12px;
+                        spacing: 10px;
+                        alignment: start;
+                        Rectangle {
+                            width: 36px; height: 36px; border-radius: 12px; y: 2px;
+                            background: a.tone == "danger" ? Theme.red-soft : (a.tone == "ok" ? Theme.green-soft : (a.tone == "warn" ? Theme.amber-soft : Theme.primary-soft));
+                            Text { text: a.category == "security" ? "✓" : (a.category == "device" ? "▯" : (a.category == "member" ? "●" : "•")); color: a.tone == "danger" ? Theme.red-deep : (a.tone == "ok" ? Theme.green : (a.tone == "warn" ? Theme.amber : Theme.primary)); font-size: 15px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1; alignment: center; spacing: 2px;
+                            Text { text: a.title; color: Theme.ink; font-size: 14px; font-weight: 700; overflow: elide; }
+                            Text { text: a.action + "  •  " + a.category + "  •  " + a.result; color: Theme.muted; font-size: 11px; overflow: elide; }
+                            Text { text: a.detail; color: Theme.muted; font-size: 11px; overflow: elide; }
+                        }
+                        Text { text: a.time; color: Theme.muted; font-size: 11px; vertical-alignment: center; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// AI Family Assistant (canned DEMO conversation; no model call is made)
+// ---------------------------------------------------------------------------
+
+export component AiScreen inherits Rectangle {
+    in property <[DeviceItem]> devices;
+    in property <string> mode: "DEMO";
+    callback back();
+    background: Theme.bg;
+
+    in-out property <string> query: "";
+    in-out property <bool> answered: false;
+    in-out property <string> answer: "";
+
+    function ask(q: string) {
+        root.query = q;
+        root.answered = true;
+        if (root.mode == "LIVE") {
+            root.answer = "Layanan AI belum terhubung ke backend (belum ada endpoint/model AI). Tidak ada jawaban otomatis yang dipalsukan.\n\nYang bisa dilakukan sekarang: buka Devices untuk melihat status/trust perangkat, buka Security untuk audit, atau gunakan pairing untuk menambah perangkat.";
+        } else {
+            root.answer = "Mode DEMO / NOT CONNECTED: asisten AI belum terhubung ke model apa pun. Ini bukan jawaban AI nyata.\n\nContoh panduan: cek kartu perangkat di Family Space. Jika status PENDING, setujui enrollment agar kredensial aktif. Jika penyimpanan hampir penuh, buka Devices lalu pilih perangkat.";
+        }
+    }
+
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 14px;
+        padding-bottom: 16px;
+        spacing: 12px;
+
+        ScreenHeader { title: "AI Family Assistant"; subtitle: "Tanya dengan bahasa sehari-hari"; show-back: true; back => { root.back(); } }
+        HorizontalLayout { spacing: 8px; alignment: start; ModeBadge { mode: root.mode; } Rectangle { horizontal-stretch: 1; background: transparent; } }
+
+        ScrollView {
+            vertical-stretch: 1;
+            width: parent.width;
+            VerticalLayout {
+                spacing: 10px;
+                padding-bottom: 10px;
+                // assistant greeting bubble
+                Rectangle {
+                    background: Theme.primary-soft; border-radius: 20px;
+                    height: greet.preferred-height + 28px;
+                    greet := Text { x: 14px; y: 14px; width: parent.width - 28px; text: "Halo! Saya asisten keluarga. Tanyakan apa saja tentang perangkat di Family Space, misalnya kenapa perangkat terasa lambat atau siapa yang butuh perhatian."; color: Theme.ink; font-size: 14px; wrap: word-wrap; }
+                }
+                if root.answered : Rectangle {
+                    background: Theme.primary; border-radius: 20px;
+                    height: q-text.preferred-height + 26px;
+                    q-text := Text { x: 14px; y: 13px; width: parent.width - 28px; text: root.query; color: Theme.white; font-size: 14px; font-weight: 600; wrap: word-wrap; }
+                }
+                if root.answered : Rectangle {
+                    background: Theme.card; border-radius: 20px;
+                    height: a-text.preferred-height + 28px;
+                    a-text := Text { x: 14px; y: 14px; width: parent.width - 28px; text: root.answer; color: Theme.ink-soft; font-size: 14px; wrap: word-wrap; }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    PrimaryButton { label: "Kenapa device lambat?"; btn-height: 36px; font-size: 12px; tone: Theme.card; foreground: Theme.primary-strong; clicked => { root.ask("Kenapa device lambat?"); } }
+                    PrimaryButton { label: "Siapa yang butuh perhatian?"; btn-height: 36px; font-size: 12px; tone: Theme.card; foreground: Theme.primary-strong; clicked => { root.ask("Siapa yang butuh perhatian?"); } }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: center;
+            Rectangle {
+                horizontal-stretch: 1; height: 50px; border-radius: 25px; background: Theme.card;
+                TextInput {
+                    x: 16px; y: 13px; width: parent.width - 32px;
+                    text <=> root.query;
+                    color: Theme.ink; font-size: 14px; vertical-alignment: center;
+                }
+            }
+            PrimaryButton { label: "Ask"; btn-height: 46px; font-size: 14px; active: root.query != ""; clicked => { root.ask(root.query); } }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+
+export component SettingsScreen inherits Rectangle {
+    in property <string> family-name: "";
+    in property <string> user-name: "";
+    in property <string> user-email: "";
+    in property <string> role: "";
+    in property <string> mode: "DEMO";
+    in property <string> api-base: "";
+    in property <int> member-count: 0;
+    in property <int> device-count: 0;
+    in property <string> family-meta: "";
+    callback back();
+    callback logout();
+    callback refresh();
+    callback open-profile();
+    background: Theme.bg;
+
+    in-out property <bool> pref-safe-browsing: true;
+    in-out property <bool> pref-ai-assistant: true;
+    in-out property <bool> pref-screen-time: false;
+    in-out property <bool> pref-notifications: true;
+    callback save-prefs();
+
+    ScrollView {
+        width: parent.width; height: parent.height;
+        VerticalLayout {
+            padding-left: 16px; padding-right: 16px; padding-top: 14px; padding-bottom: 28px;
+            spacing: 12px;
+            ScreenHeader { title: "Family Settings"; subtitle: "Preferensi family dan koneksi"; show-back: true; back => { root.back(); } }
+            HorizontalLayout { spacing: 8px; alignment: start; ModeBadge { mode: root.mode; } Rectangle { horizontal-stretch: 1; background: transparent; } }
+
+            Rectangle {
+                background: Theme.card; border-radius: 22px; height: 92px;
+                HorizontalLayout {
+                    padding: 16px; spacing: 12px; alignment: center;
+                    Rectangle { width: 46px; height: 46px; border-radius: 23px; background: Theme.green-soft; Text { text: "⌂"; color: Theme.green; font-size: 22px; horizontal-alignment: center; vertical-alignment: center; } }
+                    VerticalLayout {
+                        horizontal-stretch: 1; spacing: 2px; alignment: center;
+                        Text { text: root.family-name != "" ? root.family-name : "Belum ada family"; color: Theme.ink; font-size: 17px; font-weight: 800; overflow: elide; }
+                        Text { text: root.family-meta; color: Theme.muted; font-size: 13px; }
+                    }
+                    StatusChip { label: root.role != "" ? root.role : "—"; tone: "info"; dot: true; }
+                }
+            }
+
+            Rectangle {
+                background: Theme.card; border-radius: 22px; height: 70px + 4 * 64px;
+                VerticalLayout {
+                    padding-left: 16px; padding-right: 16px; padding-top: 14px; spacing: 0px;
+                    Text { text: "Preferensi"; color: Theme.ink; font-size: 16px; font-weight: 800; }
+                    ToggleRow { title: "Safe Browsing"; detail: "Peringatan situs berbahaya di perangkat anak"; checked <=> root.pref-safe-browsing; }
+                    ToggleRow { title: "AI Family Assistant"; detail: "Izinkan saran berbahasa sehari-hari"; checked <=> root.pref-ai-assistant; }
+                    ToggleRow { title: "Pengingat Screen Time"; detail: "Ingatkan saat batas layar harian tercapai"; checked <=> root.pref-screen-time; }
+                    ToggleRow { title: "Notifikasi aktivitas"; detail: "Device online/offline dan permintaan persetujuan"; checked <=> root.pref-notifications; }
+                }
+            }
+
+            Rectangle {
+                background: Theme.card; border-radius: 22px; height: 214px;
+                VerticalLayout {
+                    padding: 16px; spacing: 8px;
+                    Text { text: "Koneksi & data"; color: Theme.ink; font-size: 16px; font-weight: 800; }
+                    InfoRow { title: "Mode data"; detail: root.mode == "LIVE" ? "Terhubung ke backend Rust/Axum" : (root.mode == "DEMO" ? "Data contoh lokal — bukan data server" : "Backend dikonfigurasi tetapi belum merespons"); tone: root.mode == "LIVE" ? "ok" : (root.mode == "DEMO" ? "info" : "warn"); show-dot: true; meta: root.mode; }
+                    InfoRow { title: "API base"; detail: root.api-base != "" ? root.api-base : "Belum diatur (FCP_API_BASE kosong)"; tone: "neutral"; show-dot: false; meta: ""; }
+                    PrimaryButton { label: "↻  Muat ulang data"; btn-height: 42px; font-size: 14px; tone: Theme.primary-soft; foreground: Theme.primary-strong; clicked => { root.refresh(); } }
+                }
+            }
+
+            PrimaryButton { label: "Simpan preferensi ke server"; btn-height: 42px; font-size: 14px; tone: Theme.primary-soft; foreground: Theme.primary-strong; clicked => { root.save-prefs(); } }
+            Text { text: root.mode == "LIVE" ? "Preferensi disimpan ke endpoint settings family (prefs JSON)." : "Mode DEMO / NOT CONNECTED: preferensi hanya lokal di layar ini."; color: Theme.muted; font-size: 11px; wrap: word-wrap; horizontal-alignment: center; }
+
+            PrimaryButton { label: "Keluar dari akun"; btn-height: 48px; tone: Theme.red-soft; foreground: Theme.red-deep; clicked => { root.logout(); } }
+            Text { text: "Protection Family v0.1.0  •  Rust + Slint"; color: Theme.muted; font-size: 11px; horizontal-alignment: center; }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Profile
+// ---------------------------------------------------------------------------
+
+export component ProfileScreen inherits Rectangle {
+    in property <string> user-name: "";
+    in property <string> user-email: "";
+    in property <string> initial: "A";
+    in property <string> role: "";
+    in property <string> family-name: "";
+    in property <string> mode: "DEMO";
+    in property <[MemberItem]> members;
+    in property <int> device-count: 0;
+    in property <int> member-count: 0;
+    in property <string> device-label: "0";
+    in property <string> member-label: "0";
+    callback back();
+    callback logout();
+    callback open-settings();
+    background: Theme.bg;
+
+    ScrollView {
+        width: parent.width; height: parent.height;
+        VerticalLayout {
+            padding-left: 16px; padding-right: 16px; padding-top: 14px; padding-bottom: 28px;
+            spacing: 12px;
+            ScreenHeader { title: "Profile"; subtitle: "Akun dan keanggotaan family"; show-back: true; trailing-glyph: "⚙"; back => { root.back(); } trailing => { root.open-settings(); } }
+
+            Rectangle {
+                background: Theme.card; border-radius: 24px; height: 220px;
+                VerticalLayout {
+                    alignment: center; spacing: 6px; padding: 18px;
+                    Rectangle { width: 84px; height: 84px; border-radius: 42px; background: #D9F0E2;
+                        Text { text: root.initial; color: #2D8B5F; font-size: 34px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; }
+                    }
+                    Text { text: root.user-name; color: Theme.ink; font-size: 21px; font-weight: 800; }
+                    Text { text: root.user-email; color: Theme.muted; font-size: 13px; }
+                    HorizontalLayout {
+                        spacing: 6px; alignment: center;
+                        StatusChip { label: root.role != "" ? root.role : "MEMBER"; tone: "info"; dot: true; }
+                        StatusChip { label: root.family-name != "" ? root.family-name : "Tanpa family"; tone: "ok"; dot: true; }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 10px; alignment: start;
+                MetricTile { horizontal-stretch: 1; value: root.device-label; label: "Perangkat"; hint: "family ini"; accent: Theme.primary; soft: Theme.primary-soft; }
+                MetricTile { horizontal-stretch: 1; value: root.member-label; label: "Anggota"; hint: "aktif"; accent: Theme.green; soft: Theme.green-soft; }
+            }
+
+            Rectangle {
+                background: Theme.card; border-radius: 24px;
+                height: 64px + (root.members.length == 0 ? 44px : root.members.length * 58px);
+                VerticalLayout {
+                    padding: 16px; spacing: 2px;
+                    Text { text: "Anggota family"; color: Theme.ink; font-size: 16px; font-weight: 800; }
+                    Rectangle { height: 4px; background: transparent; }
+                    if root.members.length == 0 : Text { text: "Belum ada data anggota (mode DEMO)."; color: Theme.muted; font-size: 13px; }
+                    for m in root.members : Rectangle {
+                        height: 58px; background: transparent;
+                        HorizontalLayout {
+                            spacing: 10px; alignment: start;
+                            Rectangle { width: 38px; height: 38px; border-radius: 19px; y: 8px; background: Theme.primary-soft;
+                                Text { text: m.initial; color: Theme.primary-strong; font-size: 13px; font-weight: 800; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+                            }
+                            VerticalLayout { horizontal-stretch: 1; alignment: center; spacing: 1px;
+                                Text { text: m.name; color: Theme.ink; font-size: 14px; font-weight: 600; overflow: elide; }
+                                Text { text: m.email; color: Theme.muted; font-size: 12px; overflow: elide; }
+                            }
+                            StatusChip { label: m.role; tone: m.role == "OWNER" ? "info" : "neutral"; dot: false; }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 10px; alignment: start;
+                PrimaryButton { label: "⚙  Pengaturan"; btn-height: 46px; font-size: 14px; tone: Theme.card; foreground: Theme.ink-soft; horizontal-stretch: 1; clicked => { root.open-settings(); } }
+                PrimaryButton { label: "Keluar"; btn-height: 46px; font-size: 14px; tone: Theme.red-soft; foreground: Theme.red-deep; horizontal-stretch: 1; clicked => { root.logout(); } }
+            }
+            Text { text: "Mode data: " + root.mode; color: Theme.muted; font-size: 11px; horizontal-alignment: center; }
+        }
+    }
+}

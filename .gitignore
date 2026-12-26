@@ -1,0 +1,24 @@
+build/
+dist/
+node_modules/
+.env
+.env.*
+*.log
+apps/web/dist/
+# Rust / Android / OS build artifacts
+target/
+**/target/
+.gradle/
+**/.gradle/
+*.apk
+*.aab
+*.keystore
+*.jks
+local.properties
+.DS_Store
+Thumbs.db
+
+# Local environment examples excluded except templates
+.env*
+!.env.example
+!.env.sample

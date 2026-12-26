@@ -1,0 +1,21 @@
+[package]
+name = "fcp-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Protection Family core domain: Ed25519 credentials, pairing codes, audit hash chain"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+time.workspace = true
+ed25519-dalek = { version = "2", default-features = false, features = ["std", "fast"] }
+sha2 = "0.10"
+hmac = "0.12"
+base64 = "0.22"
+hex = "0.4"
+getrandom = "0.3"
+subtle = "2"
+
+[dev-dependencies]
+time = { version = "0.3", features = ["formatting", "parsing", "macros", "serde"] }

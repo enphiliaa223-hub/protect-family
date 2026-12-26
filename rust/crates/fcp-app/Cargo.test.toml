@@ -1,0 +1,59 @@
+﻿[package]
+name = "fcp-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Protection Family - Rust + Slint client (Android APK + desktop)"
+
+[lib]
+name = "fcp_app"
+path = "src/lib.rs"
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "fcp-app"
+path = "src/main.rs"
+
+[dependencies]
+slint = { version = "1.19.1", features = ["backend-android-activity-06"] }
+fcp-core = { path = "../fcp-core" }
+
+[build-dependencies]
+slint-build = "1.19.1"
+
+[package.metadata.android]
+package = "com.familycontrol.protection"
+apk_name = "ProtectionFamily"
+build_targets = ["aarch64-linux-android"]
+use_aapt2 = true
+resources = "android/resources"
+include_cplusplus_shared = true
+strip = "strip"
+
+[package.metadata.android.sdk]
+min_sdk_version = 26
+target_sdk_version = 36
+
+[package.metadata.android.application]
+label = "Protection Family"
+icon = "@mipmap/ic_launcher"
+allow_backup = false
+uses_cleartext_traffic = false
+theme = "@style/AppTheme"
+
+[package.metadata.android.application.activity]
+name = "android.app.NativeActivity"
+label = "Protection Family"
+config_changes = "orientation|keyboardHidden|screenSize|screenLayout|uiMode"
+orientation = "portrait"
+window_soft_input_mode = "adjustResize"
+
+[[package.metadata.android.application.activity.meta_data]]
+name = "android.app.lib_name"
+value = "fcp_app"
+
+[[package.metadata.android.application.activity.intent_filter]]
+actions = ["android.intent.action.MAIN"]
+categories = ["android.intent.category.LAUNCHER"]
+
+

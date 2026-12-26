@@ -1,0 +1,621 @@
+// Reusable visual building blocks shared by every screen.
+// Colours and radii come from theme.slint; no screen hard-codes its own palette
+// beyond semantic accents.
+
+import { Theme, Icons } from "theme.slint";
+
+export struct DeviceItem {
+    idx: int,
+    device_id: string,
+    name: string,
+    kind: string,
+    status: string,
+    attention: bool,
+    battery: int,
+    battery-label: string,
+    has-storage: bool,
+    storage-free: string,
+    storage-pct: int,
+    trust: string,
+    os: string,
+    agent: string,
+    model: string,
+    last-seen: string,
+    key-id: string,
+    credential: string,
+}
+
+export struct AuditItem {
+    idx: int,
+    action: string,
+    title: string,
+    detail: string,
+    time: string,
+    category: string,
+    result: string,
+    tone: string,
+}
+
+export struct NotificationItem {
+    idx: int,
+    title: string,
+    body: string,
+    time: string,
+    unread: bool,
+    tone: string,
+}
+
+export struct MemberItem {
+    idx: int,
+    initial: string,
+    name: string,
+    email: string,
+    role: string,
+    status: string,
+}
+
+export struct ConfirmationItem {
+    idx: int,
+    confirmation-id: string,
+    kind: string,
+    status: string,
+    title: string,
+    detail: string,
+    expires: string,
+}
+
+// ---------------------------------------------------------------------------
+// Buttons and pills
+// ---------------------------------------------------------------------------
+
+export component Pill inherits Rectangle {
+    in property <string> label;
+    in property <bool> has-dot: true;
+    in property <color> dot: Theme.green;
+    in property <color> bg: Theme.card;
+    in property <color> fg: Theme.ink;
+    in property <length> font-size: 14px;
+    in property <length> pad-x: 16px;
+    height: 38px;
+    border-radius: 19px;
+    background: root.bg;
+    HorizontalLayout {
+        padding-left: root.pad-x;
+        padding-right: root.pad-x;
+        spacing: 8px;
+        alignment: center;
+        if root.has-dot : Rectangle {
+            width: 9px;
+            height: 9px;
+            border-radius: 5px;
+            background: root.dot;
+        }
+        Text {
+            text: root.label;
+            color: root.fg;
+            font-size: root.font-size;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component PrimaryButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: true;
+    in property <color> tone: Theme.primary;
+    in property <color> foreground: Theme.white;
+    in property <length> font-size: 16px;
+    in property <length> btn-height: 48px;
+    callback clicked();
+    height: root.btn-height;
+    border-radius: root.btn-height / 2;
+    background: !root.active ? Theme.track : (ta.pressed ? Theme.primary-strong : root.tone);
+    ta := TouchArea {
+        enabled: root.active;
+        clicked => { root.clicked(); }
+    }
+    HorizontalLayout {
+        alignment: center;
+        padding-left: 16px;
+        padding-right: 16px;
+        Text {
+            text: root.label;
+            color: !root.active ? Theme.muted : root.foreground;
+            font-size: root.font-size;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component CircleButton inherits Rectangle {
+    in property <string> glyph;
+    in property <color> bg: Theme.card;
+    in property <color> fg: Theme.ink;
+    in property <length> size: 46px;
+    callback clicked();
+    width: root.size;
+    height: root.size;
+    border-radius: root.size / 2;
+    background: ta.pressed ? Theme.primary-soft : root.bg;
+    ta := TouchArea { clicked => { root.clicked(); } }
+    Text {
+        text: root.glyph;
+        color: root.fg;
+        font-size: root.size * 0.42;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Device silhouettes drawn with Rectangles (no icon font dependency)
+// ---------------------------------------------------------------------------
+
+export component DeviceGlyph inherits Rectangle {
+    in property <string> kind;
+    in property <color> fg: Theme.primary;
+    width: 44px;
+    height: 40px;
+    background: transparent;
+    if root.kind == "phone" || root.kind == "": Rectangle {
+        x: 12px; y: 2px; width: 20px; height: 36px;
+        border-width: 2px; border-color: root.fg; border-radius: 5px; background: transparent;
+        Rectangle { x: 6px; y: 29px; width: 8px; height: 2px; border-radius: 1px; background: root.fg; }
+    }
+    if root.kind == "tablet": Rectangle {
+        x: 6px; y: 4px; width: 32px; height: 32px;
+        border-width: 2px; border-color: root.fg; border-radius: 5px; background: transparent;
+        Rectangle { x: 12px; y: 27px; width: 8px; height: 2px; border-radius: 1px; background: root.fg; }
+    }
+    if root.kind == "laptop": Rectangle {
+        x: 8px; y: 5px; width: 28px; height: 20px;
+        border-width: 2px; border-color: root.fg; border-radius: 3px; background: transparent;
+        Rectangle { x: 3px; y: 24px; width: 38px; height: 3px; border-radius: 1.5px; background: root.fg; }
+    }
+    if root.kind == "pc": Rectangle {
+        x: 6px; y: 4px; width: 32px; height: 22px;
+        border-width: 2px; border-color: root.fg; border-radius: 3px; background: transparent;
+        Rectangle { x: 14px; y: 26px; width: 4px; height: 6px; background: root.fg; }
+        Rectangle { x: 8px; y: 32px; width: 28px; height: 3px; border-radius: 1.5px; background: root.fg; }
+    }
+}
+
+// Thin battery glyph (green outline with fill level) used in the storage row.
+export component BatteryGlyph inherits Rectangle {
+    in property <color> fg: Theme.green;
+    in property <int> level: 80;
+    width: 26px;
+    height: 14px;
+    background: transparent;
+    Rectangle {
+        x: 0; y: 1px; width: 22px; height: 12px;
+        border-width: 1.5px; border-color: root.fg; border-radius: 3px; background: transparent;
+        Rectangle {
+            x: 2px; y: 2px;
+            width: (16px * 1.0) * (root.level * 1.0 / 100.0);
+            height: 5px; border-radius: 1px; background: root.fg;
+        }
+    }
+    Rectangle { x: 23px; y: 5px; width: 2px; height: 4px; border-radius: 1px; background: root.fg; }
+}
+
+// Storage row: battery glyph, percentage, free space text and usage bar.
+export component StorageRow inherits Rectangle {
+    in property <int> battery;
+    in property <string> free-text;
+    in property <int> pct;
+    in property <bool> alert;
+    in property <bool> calm;
+    height: 22px;
+    background: transparent;
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: start;
+        Rectangle {
+            width: 26px; height: 22px; background: transparent;
+            BatteryGlyph { y: 4px; level: root.battery; fg: root.alert ? Theme.red : Theme.green; }
+        }
+        Text {
+            text: root.battery + "%";
+            color: root.alert ? Theme.red-deep : Theme.green;
+            font-size: 15px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.free-text;
+            color: root.alert ? Theme.red : Theme.ink-soft;
+            font-size: 15px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            height: 22px;
+            background: transparent;
+            Rectangle {
+                y: 8px;
+                width: parent.width;
+                height: 7px;
+                border-radius: 4px;
+                background: Theme.track;
+                Rectangle {
+                    width: parent.width * (root.pct * 1.0 / 100.0);
+                    height: parent.height;
+                    border-radius: 4px;
+                    background: root.alert ? Theme.red : (root.calm ? Theme.green : #69A5E6);
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Cards
+// ---------------------------------------------------------------------------
+
+export component DeviceCard inherits Rectangle {
+    in property <DeviceItem> d;
+    callback opened();
+    callback action();
+    background: Theme.card;
+    border-radius: Theme.radius-card;
+    drop-shadow-blur: 26px;
+    drop-shadow-color: Theme.shadow;
+    drop-shadow-offset-y: 8px;
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 14px;
+
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+
+            Rectangle {
+                width: 56px;
+                height: 56px;
+                border-radius: 18px;
+                background: root.d.attention ? Theme.red-soft : (root.d.kind == "tablet" ? Theme.green-soft : Theme.primary-soft);
+                DeviceGlyph {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    kind: root.d.kind;
+                    fg: root.d.attention ? Theme.red-deep : (root.d.kind == "tablet" ? Theme.green : Theme.primary);
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 4px;
+                Text {
+                    text: root.d.name;
+                    color: Theme.ink;
+                    font-size: 20px;
+                    font-weight: 700;
+                    overflow: elide;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    height: 18px;
+                    Rectangle {
+                        width: 8px; height: 8px; border-radius: 4px; y: 5px;
+                        background: root.d.attention ? Theme.red : (root.d.status == "ONLINE" ? Theme.green : Theme.muted);
+                    }
+                    Text {
+                        text: root.d.trust != "TRUSTED" && root.d.trust != "" ? root.d.trust : (root.d.attention ? "Needs attention" : (root.d.status == "ONLINE" ? "Online" : "Offline"));
+                        color: root.d.attention ? Theme.red : (root.d.status == "ONLINE" ? Theme.green : Theme.muted);
+                        font-size: 14px;
+                        font-weight: 500;
+                    }
+                }
+            }
+
+            PrimaryButton {
+                label: "ϟ  Quick Action";
+                btn-height: 42px;
+                font-size: 14px;
+                tone: root.d.attention ? Theme.primary : Theme.primary-soft;
+                foreground: root.d.attention ? Theme.white : Theme.primary-strong;
+                clicked => { root.action(); }
+            }
+        }
+
+        if root.d.has-storage : StorageRow {
+            battery: root.d.battery;
+            free-text: root.d.storage-free;
+            pct: root.d.storage-pct;
+            alert: root.d.attention;
+            calm: root.d.storage-pct <= 30;
+        }
+    }
+
+    // Tapping the title block opens device details.
+    TouchArea {
+        x: 0; y: 0;
+        width: parent.width - 170px;
+        height: 62px;
+        clicked => { root.opened(); }
+    }
+}
+
+export component StatusChip inherits Rectangle {
+    in property <string> label;
+    in property <string> tone: "neutral"; // neutral | ok | warn | danger | info
+    in property <bool> dot: false;
+    height: 28px;
+    border-radius: 14px;
+    background: root.tone == "ok" ? Theme.green-soft : (root.tone == "warn" ? Theme.amber-soft : (root.tone == "danger" ? Theme.red-soft : (root.tone == "info" ? Theme.primary-soft : Theme.white-dim)));
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 5px;
+        alignment: center;
+        if root.dot : Rectangle {
+            width: 7px; height: 7px; border-radius: 4px;
+            background: root.tone == "ok" ? Theme.green : (root.tone == "warn" ? Theme.amber : (root.tone == "danger" ? Theme.red : Theme.primary));
+        }
+        Text {
+            text: root.label;
+            font-size: 12px;
+            font-weight: 700;
+            color: root.tone == "ok" ? Theme.green : (root.tone == "warn" ? Theme.amber : (root.tone == "danger" ? Theme.red-deep : (root.tone == "info" ? Theme.primary-strong : Theme.muted)));
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Transparent connection-mode badge: DEMO / LIVE / NOT CONNECTED.
+export component ModeBadge inherits Rectangle {
+    in property <string> mode: "DEMO";
+    height: 28px;
+    border-radius: 14px;
+    background: root.mode == "LIVE" ? Theme.green-soft : (root.mode == "NOT CONNECTED" ? Theme.amber-soft : Theme.primary-soft);
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 12px;
+        spacing: 6px;
+        alignment: center;
+        Rectangle {
+            width: 8px; height: 8px; border-radius: 4px;
+            background: root.mode == "LIVE" ? Theme.green : (root.mode == "NOT CONNECTED" ? Theme.amber : Theme.primary);
+        }
+        Text {
+            text: root.mode;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.6px;
+            color: root.mode == "LIVE" ? Theme.green : (root.mode == "NOT CONNECTED" ? Theme.amber : Theme.primary-strong);
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Page header with optional back button, title, subtitle and trailing slot area.
+export component ScreenHeader inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <bool> show-back: false;
+    in property <string> trailing-glyph;
+    callback back();
+    callback trailing();
+    height: root.subtitle == "" ? 54px : 72px;
+    background: transparent;
+
+    HorizontalLayout {
+        alignment: start;
+        spacing: 12px;
+
+        if root.show-back : CircleButton {
+            glyph: "‹";
+            size: 42px;
+            bg: Theme.card;
+            fg: Theme.ink;
+            clicked => { root.back(); }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.title;
+                color: Theme.ink;
+                font-size: 26px;
+                font-weight: 800;
+                overflow: elide;
+            }
+            if root.subtitle != "" : Text {
+                text: root.subtitle;
+                color: Theme.muted;
+                font-size: 14px;
+                font-weight: 500;
+                overflow: elide;
+            }
+        }
+
+        if root.trailing-glyph != "" : CircleButton {
+            glyph: root.trailing-glyph;
+            size: 42px;
+            bg: Theme.card;
+            fg: Theme.ink-soft;
+            clicked => { root.trailing(); }
+        }
+    }
+}
+
+// List row used on Notifications / Activity / Members / Settings.
+export component InfoRow inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    in property <string> meta;
+    in property <string> tone: "info"; // info | ok | danger | warn | neutral
+    in property <bool> show-dot: true;
+    height: 58px;
+    background: transparent;
+
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        Rectangle {
+            width: 26px;
+            height: 26px;
+            border-radius: 13px;
+            y: 2px;
+            background: root.tone == "ok" ? Theme.green-soft : (root.tone == "danger" ? Theme.red-soft : (root.tone == "warn" ? Theme.amber-soft : Theme.primary-soft));
+            if root.show-dot : Rectangle {
+                x: 8px; y: 8px; width: 10px; height: 10px; border-radius: 5px;
+                background: root.tone == "ok" ? Theme.green : (root.tone == "danger" ? Theme.red : (root.tone == "warn" ? Theme.amber : Theme.primary));
+            }
+            if !root.show-dot : Text {
+                text: root.tone == "ok" ? "✓" : (root.tone == "danger" ? "!" : "•");
+                width: parent.width; height: parent.height;
+                horizontal-alignment: center; vertical-alignment: center;
+                font-size: 14px; font-weight: 800;
+                color: root.tone == "ok" ? Theme.green : (root.tone == "danger" ? Theme.red-deep : (root.tone == "warn" ? Theme.amber : Theme.primary));
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.title;
+                color: Theme.ink;
+                font-size: 15px;
+                font-weight: 600;
+                overflow: elide;
+            }
+            if root.detail != "" : Text {
+                text: root.detail;
+                color: Theme.muted;
+                font-size: 13px;
+                overflow: elide;
+            }
+        }
+        if root.meta != "" : Text {
+            text: root.meta;
+            color: Theme.muted;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// AI assistant banner on the Family Space home screen.
+export component AiBanner inherits Rectangle {
+    callback ask();
+    background: Theme.primary-soft;
+    border-radius: Theme.radius-card;
+    height: 104px;
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        alignment: center;
+
+        Rectangle {
+            width: 56px;
+            height: 56px;
+            border-radius: 28px;
+            background: Theme.card;
+            Text {
+                text: "AI";
+                width: parent.width; height: parent.height;
+                horizontal-alignment: center; vertical-alignment: center;
+                font-size: 19px; font-weight: 800; color: Theme.primary;
+                letter-spacing: 0.5px;
+            }
+            // little antenna dot to echo the reference robot mark
+            Rectangle { x: 23px; y: 5px; width: 10px; height: 4px; border-radius: 2px; background: Theme.primary; }
+            Rectangle { x: 25.5px; y: 2px; width: 5px; height: 5px; border-radius: 3px; background: Theme.primary; }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 3px;
+            alignment: center;
+            Text {
+                text: "AI Family Assistant";
+                color: Theme.ink;
+                font-size: 19px;
+                font-weight: 700;
+            }
+            Text {
+                text: "Ask in plain words, like \"Why is this device slow?\"";
+                color: Theme.ink-soft;
+                font-size: 14px;
+                wrap: word-wrap;
+                max-lines: 2;
+            }
+        }
+
+        PrimaryButton {
+            label: "Ask AI";
+            btn-height: 46px;
+            font-size: 15px;
+            clicked => { root.ask(); }
+        }
+    }
+}
+
+// Small metric tile used on Security / Profile.
+export component MetricTile inherits Rectangle {
+    in property <string> value;
+    in property <string> label;
+    in property <string> hint;
+    in property <color> accent: Theme.primary;
+    in property <color> soft: Theme.primary-soft;
+    background: Theme.card;
+    border-radius: 20px;
+    height: 104px;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 2px;
+        alignment: center;
+        Text { text: root.value; color: root.accent; font-size: 26px; font-weight: 800; }
+        Text { text: root.label; color: Theme.ink; font-size: 13px; font-weight: 700; }
+        if root.hint != "" : Text { text: root.hint; color: Theme.muted; font-size: 11px; overflow: elide; }
+    }
+}
+
+// Setting toggle row (real Slint Switch-like pill drawn manually for consistent style).
+export component ToggleRow inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+    in-out property <bool> checked;
+    height: 64px;
+    background: transparent;
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text { text: root.title; color: Theme.ink; font-size: 15px; font-weight: 600; }
+            if root.detail != "" : Text { text: root.detail; color: Theme.muted; font-size: 12px; wrap: word-wrap; max-lines: 2; }
+        }
+        Rectangle {
+            width: 50px; height: 30px; border-radius: 15px;
+            y: 14px;
+            background: root.checked ? Theme.primary : #C9D5E2;
+            animate background { duration: 160ms; }
+            Rectangle {
+                width: 24px; height: 24px; border-radius: 12px;
+                x: root.checked ? parent.width - self.width - 3px : 3px;
+                y: 3px;
+                background: #FFFFFF;
+                animate x { duration: 160ms; }
+            }
+            TouchArea { clicked => { root.checked = !root.checked; } }
+        }
+    }
+}

@@ -1,0 +1,45 @@
+# Referensi deploy untuk environment non-Windows/CI.
+# Tidak dipakai di workstation saat ini (PostgreSQL lokal di port 5433, API dihost manual).
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: fcp
+      POSTGRES_PASSWORD: fcp_dev_password
+      POSTGRES_DB: familycontrol
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fcp"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      FCP_ENV: dev
+      FCP_HTTP_ADDR: ":8080"
+      FCP_DATABASE_URL: "postgres://fcp:fcp_dev_password@postgres:5432/familycontrol"
+      FCP_RUN_MIGRATIONS: "1"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:

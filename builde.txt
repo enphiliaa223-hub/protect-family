@@ -1,0 +1,15 @@
+# familycontrol/internal/httpapi
+internal\httpapi\handlers_device.go:26:16: s.deviceSvc undefined (type *Server has no field or method deviceSvc)
+internal\httpapi\handlers_device.go:37:17: s.deviceSvc undefined (type *Server has no field or method deviceSvc)
+internal\httpapi\handlers_device.go:48:16: s.deviceSvc undefined (type *Server has no field or method deviceSvc)
+internal\httpapi\handlers_device.go:64:16: s.deviceSvc undefined (type *Server has no field or method deviceSvc)
+internal\httpapi\handlers_device.go:75:16: s.deviceSvc undefined (type *Server has no field or method deviceSvc)
+internal\httpapi\handlers_device.go:93:16: s.deviceSvc undefined (type *Server has no field or method deviceSvc)
+internal\httpapi\handlers_device.go:104:16: s.deviceSvc undefined (type *Server has no field or method deviceSvc)
+internal\httpapi\handlers_device.go:122:14: s.deviceSvc undefined (type *Server has no field or method deviceSvc)
+internal\httpapi\handlers_device.go:132:25: s.deviceSvc undefined (type *Server has no field or method deviceSvc)
+internal\httpapi\handlers_device.go:138:4: undefined: domain
+internal\httpapi\handlers_device.go:138:4: too many errors
+# familycontrol/internal/httpapi
+# [familycontrol/internal/httpapi]
+vet.exe: internal\httpapi\handlers_device.go:26:16: s.deviceSvc undefined (type *Server has no field or method deviceSvc)

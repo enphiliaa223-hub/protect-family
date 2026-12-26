@@ -1,0 +1,20 @@
+[workspace]
+members = ["crates/fcp-core", "crates/fcp-api", "crates/fcp-app"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+time = { version = "0.3", features = ["formatting", "parsing", "macros", "serde"] }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = true
